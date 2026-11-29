@@ -72,64 +72,33 @@ chmod +x /home/rescue/Desktop/setup-api-keys.desktop
 
 # Create the API key setup script
 cat > /usr/local/bin/setup-api-keys << 'APISETUP'
-#!/bin/bash
-
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║              AI API Key Configuration                        ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
-echo "This will help you configure API keys for AI tools."
-echo "Keys are stored in ~/.bashrc and loaded on login."
-echo ""
-
+#!/usr/bin/env bash
+set -euo pipefail
 CONFIG_FILE="$HOME/.ai-keys"
+umask 077
+: > "$CONFIG_FILE"
+chmod 600 "$CONFIG_FILE"
 
-# Anthropic/Claude
-echo "1. Anthropic (Claude) API Key"
-echo "   Get one at: https://console.anthropic.com/"
-read -p "   Enter key (or press Enter to skip): " ANTHROPIC_KEY
-if [ -n "$ANTHROPIC_KEY" ]; then
-    echo "export ANTHROPIC_API_KEY='$ANTHROPIC_KEY'" >> "$CONFIG_FILE"
-    export ANTHROPIC_API_KEY="$ANTHROPIC_KEY"
-fi
+save_key() {
+    local var="$1" label="$2" key quoted
+    read -r -s -p "$label (blank to skip): " key
+    echo
+    if [[ -n "$key" ]]; then
+        printf -v quoted '%q' "$key"
+        printf 'export %s=%s\n' "$var" "$quoted" >> "$CONFIG_FILE"
+    fi
+}
 
-echo ""
+echo "API keys are stored only in this user's private home directory."
+save_key ANTHROPIC_API_KEY "Anthropic API key"
+save_key OPENAI_API_KEY "OpenAI API key"
+save_key GOOGLE_API_KEY "Google API key"
 
-# OpenAI
-echo "2. OpenAI API Key"
-echo "   Get one at: https://platform.openai.com/api-keys"
-read -p "   Enter key (or press Enter to skip): " OPENAI_KEY
-if [ -n "$OPENAI_KEY" ]; then
-    echo "export OPENAI_API_KEY='$OPENAI_KEY'" >> "$CONFIG_FILE"
-    export OPENAI_API_KEY="$OPENAI_KEY"
-fi
-
-echo ""
-
-# Google/Gemini
-echo "3. Google (Gemini) API Key"
-echo "   Get one at: https://aistudio.google.com/apikey"
-read -p "   Enter key (or press Enter to skip): " GOOGLE_KEY
-if [ -n "$GOOGLE_KEY" ]; then
-    echo "export GOOGLE_API_KEY='$GOOGLE_KEY'" >> "$CONFIG_FILE"
-    export GOOGLE_API_KEY="$GOOGLE_KEY"
-fi
-
-# Source the config
-if [ -f "$CONFIG_FILE" ]; then
-    echo ""
-    echo "Adding keys to shell configuration..."
-    grep -qxF "source $CONFIG_FILE" ~/.bashrc || echo "source $CONFIG_FILE" >> ~/.bashrc
-    source "$CONFIG_FILE"
-    echo ""
-    echo "API keys configured! They will be loaded automatically on login."
-    echo "To use them now, run: source ~/.ai-keys"
-fi
-
-echo ""
-echo "Configuration complete!"
+grep -qxF "source $CONFIG_FILE" "$HOME/.bashrc" || printf '\nsource %s\n' "$CONFIG_FILE" >> "$HOME/.bashrc"
+source "$CONFIG_FILE"
+echo "Credentials saved with mode 600."
 APISETUP
-chmod +x /usr/local/bin/setup-api-keys
+chmod 0755 /usr/local/bin/setup-api-keys
 
 # XFCE Panel configuration
 mkdir -p /home/rescue/.config/xfce4/xfconf/xfce-perchannel-xml

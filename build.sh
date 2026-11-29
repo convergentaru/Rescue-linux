@@ -4,14 +4,14 @@
 set -e
 
 echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║           AI Rescue Linux - Build Script                     ║"
+echo "║           Sysvera Rescue - Build Script                     ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 
 # Parse arguments
 CLEAN_ONLY=false
 FORCE_CLEAN=false
-SKIP_CONFIG=false
+SKIP_CONFIG=true
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -222,7 +222,7 @@ if [ -f "live-image-amd64.hybrid.iso" ]; then
     echo "║                    BUILD SUCCESSFUL!                         ║"
     echo "╚══════════════════════════════════════════════════════════════╝"
     echo ""
-    echo "  ISO: live-image-amd64.hybrid.iso"
+    echo "  ISO: sysvera-rescue.iso"
     echo "  Size: $ISO_SIZE"
     echo ""
     echo "To write to USB drive:"
@@ -232,8 +232,8 @@ if [ -f "live-image-amd64.hybrid.iso" ]; then
     echo ""
 
     # Rename to something nicer
-    mv live-image-amd64.hybrid.iso ai-rescue-linux.iso
-    echo "Renamed to: ai-rescue-linux.iso"
+    mv live-image-amd64.hybrid.iso sysvera-rescue.iso
+    echo "Renamed to: sysvera-rescue.iso"
 else
     echo ""
     echo "╔══════════════════════════════════════════════════════════════╗"

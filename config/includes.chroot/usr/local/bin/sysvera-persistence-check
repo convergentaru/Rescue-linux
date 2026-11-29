@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+MARKER=/var/lib/sysvera/persistence-test.marker
+case "${1:-status}" in
+  mark)
+    sudo mkdir -p /var/lib/sysvera
+    printf 'created=%s\n' "$(date -Is)" | sudo tee "$MARKER" >/dev/null
+    echo "Marker written. Reboot in Persistent session, then run: sysvera-persistence-check verify"
+    ;;
+  verify)
+    if [ -s "$MARKER" ]; then
+      echo "PERSISTENCE OK — marker survived reboot:"
+      cat "$MARKER"
+    else
+      echo "PERSISTENCE NOT VERIFIED — marker is missing. Boot with a partition labelled persistence containing /persistence.conf with the line: / union"
+      exit 1
+    fi
+    ;;
+  reset)
+    sudo rm -f "$MARKER"
+    echo "Persistence test marker removed."
+    ;;
+  *)
+    echo "Usage: sysvera-persistence-check {mark|verify|reset}"
+    exit 2
+    ;;
+esac

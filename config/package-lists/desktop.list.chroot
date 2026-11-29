@@ -11,7 +11,7 @@ xserver-xorg-video-all
 mesa-utils
 
 # Essential Desktop Apps
-firefox
+# Browser intentionally omitted from the first live image; Chromium will be added after Noble package validation.
 thunar
 mousepad
 ristretto

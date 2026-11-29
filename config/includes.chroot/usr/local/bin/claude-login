@@ -10,7 +10,7 @@ echo ""
 echo "Requirements:"
 echo "  - Active Claude Max or Pro subscription"
 echo "  - Working internet connection"
-echo "  - Web browser (Firefox included)"
+echo "  - A supported web browser on this or another device"
 echo ""
 read -rp "Press Enter to start login..."
 

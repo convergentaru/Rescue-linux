@@ -93,7 +93,7 @@ LB_HDD_SIZE="10000"
 
 # $LB_ISO_APPLICATION: set iso author
 # (Default: AI Rescue Linux)
-LB_ISO_APPLICATION="AI Rescue Linux"
+LB_ISO_APPLICATION="Sysvera Rescue"
 
 # $LB_ISO_PREPARER: set iso preparer
 # (Default: live-build $VERSION; http://packages.qa.debian.org/live-build)
@@ -101,11 +101,11 @@ LB_ISO_PREPARER="live-build $VERSION; http://packages.qa.debian.org/live-build"
 
 # $LB_ISO_PUBLISHER: set iso publisher
 # (Default: AI Rescue Project)
-LB_ISO_PUBLISHER="AI Rescue Project"
+LB_ISO_PUBLISHER="Convergenta / Sysvera"
 
 # $LB_ISO_VOLUME: set iso volume (max 32 chars)
 # (Default: AI-RESCUE)
-LB_ISO_VOLUME="AI-RESCUE"
+LB_ISO_VOLUME="SYSVERA-RESCUE"
 
 # $LB_EXT_BLOCKSIZE: set EXT block size
 # (Default: unset)

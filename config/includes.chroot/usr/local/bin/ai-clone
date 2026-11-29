@@ -1,56 +1,38 @@
-#!/bin/bash
-# Disk Cloning Helper
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║              Disk Cloning Assistant                          ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
-echo "Available disks:"
-echo ""
-lsblk -d -o NAME,SIZE,MODEL,TYPE | grep disk
-echo ""
-echo "Options:"
-echo "  1. Clone disk to disk (dd)"
-echo "  2. Clone disk to image file"
-echo "  3. Rescue clone (ddrescue - for failing disks)"
-echo "  4. Partition clone (partclone)"
-echo "  5. Create compressed image (fsarchiver)"
-echo ""
-read -rp "Select option [1-5]: " opt
+echo "SYSVERA — Disk Clone"
+echo "This utility can overwrite the destination. Source and destination are never guessed."
+lsblk -d -o PATH,SIZE,MODEL,SERIAL,TYPE,RO
+read -r -p "SOURCE disk (full path, e.g. /dev/sda): " SRC
+read -r -p "DESTINATION disk (full path, e.g. /dev/sdb): " DST
 
-case $opt in
-    1)
-        read -rp "Source disk (e.g., sda): " src
-        read -rp "Destination disk (e.g., sdb): " dst
-        echo "WARNING: This will ERASE all data on /dev/$dst"
-        read -rp "Type 'YES' to confirm: " confirm
-        if [ "$confirm" = "YES" ]; then
-            dd if=/dev/$src of=/dev/$dst bs=64K status=progress conv=noerror,sync
-        fi
-        ;;
-    2)
-        read -rp "Source disk (e.g., sda): " src
-        read -rp "Output file path: " outfile
-        dd if=/dev/$src of="$outfile" bs=64K status=progress conv=noerror,sync
-        ;;
-    3)
-        read -rp "Source disk (e.g., sda): " src
-        read -rp "Destination (disk or file): " dst
-        read -rp "Log file path: " logfile
-        echo "Using ddrescue for damaged disk recovery..."
-        ddrescue -d -r3 /dev/$src "$dst" "$logfile"
-        ;;
-    4)
-        echo "Available partitions:"
-        lsblk -o NAME,SIZE,FSTYPE,LABEL
-        read -rp "Source partition (e.g., sda1): " src
-        read -rp "Output image file: " outfile
-        fstype=$(lsblk -no FSTYPE /dev/$src)
-        partclone.$fstype -c -s /dev/$src -o "$outfile"
-        ;;
-    5)
-        read -rp "Source partition(s) (e.g., sda1 sda2): " parts
-        read -rp "Output archive name: " outfile
-        fsarchiver savefs "$outfile" $parts
-        ;;
-esac
+[[ "$SRC" == /dev/* && "$DST" == /dev/* ]] || { echo "Use full /dev/... paths."; exit 2; }
+[[ -b "$SRC" && -b "$DST" ]] || { echo "Both paths must be existing block devices."; exit 2; }
+[[ "$SRC" != "$DST" ]] || { echo "Source and destination are identical."; exit 2; }
+[[ "$(lsblk -dn -o TYPE "$SRC")" == disk && "$(lsblk -dn -o TYPE "$DST")" == disk ]] || { echo "Select whole disks, not partitions."; exit 2; }
+SRC_BYTES=$(sudo blockdev --getsize64 "$SRC")
+DST_BYTES=$(sudo blockdev --getsize64 "$DST")
+(( DST_BYTES >= SRC_BYTES )) || { echo "Destination is smaller than source."; exit 2; }
+if lsblk -nr -o MOUNTPOINTS "$SRC" | grep -q '[^[:space:]]'; then
+  echo "Source has mounted filesystems. Unmount them first."
+  exit 2
+fi
+if lsblk -nr -o MOUNTPOINTS "$DST" | grep -q '[^[:space:]]'; then
+  echo "Destination has mounted filesystems. Unmount them first."
+  exit 2
+fi
+echo
+echo "SOURCE:      $SRC ($SRC_BYTES bytes)"
+echo "DESTINATION: $DST ($DST_BYTES bytes) — ALL DATA ON DESTINATION WILL BE LOST"
+read -r -p "Type exactly: ERASE $DST : " CONFIRM
+[[ "$CONFIRM" == "ERASE $DST" ]] || { echo "Cancelled."; exit 1; }
+sudo blockdev --setro "$SRC"
+trap 'sudo blockdev --setrw "$SRC" 2>/dev/null || true' EXIT
+if command -v ddrescue >/dev/null 2>&1; then
+  LOG="$HOME/sysvera-ddrescue-$(date +%Y%m%d-%H%M%S).log"
+  sudo ddrescue -f -n "$SRC" "$DST" "$LOG"
+  echo "Clone completed. ddrescue log: $LOG"
+else
+  sudo dd if="$SRC" of="$DST" bs=4M status=progress conv=noerror,sync
+fi

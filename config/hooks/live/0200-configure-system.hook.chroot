@@ -9,19 +9,8 @@ CONFIG_DIR="/etc/ai-rescue"
 
 # Read custom configurations if they exist
 RESCUE_USER="rescue"
-RESCUE_PASS="rescue"
 RESCUE_TZ="UTC"
 RESCUE_KB="us"
-
-if [ -f "$CONFIG_DIR/custom-username" ]; then
-    RESCUE_USER=$(cat "$CONFIG_DIR/custom-username")
-    echo "Using custom username: $RESCUE_USER"
-fi
-
-if [ -f "$CONFIG_DIR/custom-password" ]; then
-    RESCUE_PASS=$(cat "$CONFIG_DIR/custom-password")
-    echo "Using custom password"
-fi
 
 if [ -f "$CONFIG_DIR/custom-timezone" ]; then
     RESCUE_TZ=$(cat "$CONFIG_DIR/custom-timezone")
@@ -35,14 +24,14 @@ fi
 
 # Create user
 useradd -m -s /bin/bash -G sudo,adm,cdrom,dip,plugdev "$RESCUE_USER" || true
-echo "$RESCUE_USER:$RESCUE_PASS" | chpasswd
+passwd -l "$RESCUE_USER"
 echo "$RESCUE_USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rescue-user
 chmod 440 /etc/sudoers.d/rescue-user
 
 # Also create default rescue user if custom user specified (for compatibility)
 if [ "$RESCUE_USER" != "rescue" ]; then
     useradd -m -s /bin/bash -G sudo,adm,cdrom,dip,plugdev rescue || true
-    echo "rescue:rescue" | chpasswd
+    passwd -l rescue
     echo "rescue ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rescue
     chmod 440 /etc/sudoers.d/rescue
 fi
@@ -88,7 +77,8 @@ EOF
 # Enable services
 systemctl enable NetworkManager
 systemctl enable lightdm
-systemctl enable ssh
+systemctl disable ssh 2>/dev/null || true
+systemctl disable ssh.socket 2>/dev/null || true
 
 # Setup user home directory
 USER_HOME="/home/$RESCUE_USER"
@@ -117,9 +107,6 @@ cat >> "$USER_HOME/.bashrc" << 'BASHRC'
 export PATH="$PATH:/opt/ai-tools"
 
 # Load credentials if available
-if [ -f /etc/ai-rescue/credentials.env ]; then
-    source /etc/ai-rescue/credentials.env
-fi
 
 # Helpful aliases
 alias ll='ls -alF'
@@ -146,10 +133,8 @@ chown -R "$RESCUE_USER:$RESCUE_USER" "$USER_HOME"
 
 # Secure credentials file if it exists
 if [ -f "$CONFIG_DIR/credentials.env" ]; then
-    chmod 600 "$CONFIG_DIR/credentials.env"
-    chown root:root "$CONFIG_DIR/credentials.env"
-    # Make readable by the user too
-    chmod 644 "$CONFIG_DIR/credentials.env"
+    echo "WARNING: embedded credentials are not supported in Sysvera images." >&2
+    rm -f "$CONFIG_DIR/credentials.env"
 fi
 
 # Clean up sensitive config files (passwords)

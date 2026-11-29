@@ -8,7 +8,6 @@ echo "Installing AI CLI Tools..."
 echo "========================================"
 
 # Ensure npm is available and updated
-npm install -g npm@latest
 
 # ----------------------------------------
 # 1. Claude Code (Anthropic's CLI)
@@ -42,11 +41,13 @@ echo "[5/6] Preparing Ollama..."
 mkdir -p /opt/ai-tools
 cat > /opt/ai-tools/install-ollama.sh << 'OLLAMA_SCRIPT'
 #!/bin/bash
-echo "Installing Ollama..."
-curl -fsSL https://ollama.ai/install.sh | sh
-echo "Ollama installed. Run 'ollama serve' to start, then 'ollama pull llama2' to download a model."
+set -euo pipefail
+echo "Ollama is not installed automatically by Sysvera Rescue."
+echo "Install only from the official vendor instructions after reviewing the package."
+echo "Do not pipe remote scripts directly into a root shell."
+exit 1
 OLLAMA_SCRIPT
-chmod +x /opt/ai-tools/install-ollama.sh
+chmod 0755 /opt/ai-tools/install-ollama.sh
 
 # ----------------------------------------
 # 6. LLM CLI (Simon Willison's tool)

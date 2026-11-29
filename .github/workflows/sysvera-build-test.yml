@@ -1,0 +1,91 @@
+name: Sysvera Rescue build and QEMU smoke test
+
+on:
+  push:
+    branches:
+      - "sysvera/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Install build and VM dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap xorriso isolinux syslinux-efi             grub-pc-bin grub-efi-amd64-bin mtools squashfs-tools syslinux-utils             dosfstools parted qemu-system-x86 qemu-utils e2fsprogs shellcheck
+
+      - name: Static validation
+        run: |
+          set -euo pipefail
+          for f in build.sh build-arm64.sh configure.sh config/hooks/live/*.hook.chroot                    config/includes.chroot/usr/local/bin/* tools/*.sh; do
+            [ -f "$f" ] || continue
+            head -n1 "$f" | grep -qE '^#!/(usr/bin/env )?(ba)?sh' || continue
+            bash -n "$f"
+          done
+          shellcheck -e SC1091,SC2034,SC2086 build.sh configure.sh tools/create-persistence-disk.sh
+          test -f config/includes.binary/boot/grub/grub.cfg
+          grep -q 'persistence-label=persistence' config/includes.binary/boot/grub/grub.cfg
+          ! grep -RqiE 'rescue:rescue|curl[^
+]*\|[[:space:]]*sh|ANTHROPIC_API_KEY=.*sk-ant' config
+
+      - name: Build ISO
+        run: |
+          sudo ./build.sh --force --skip-config
+          test -s sysvera-rescue.iso
+          ls -lh sysvera-rescue.iso
+          sha256sum sysvera-rescue.iso | tee sysvera-rescue.iso.sha256
+          xorriso -indev sysvera-rescue.iso -find / -name vmlinuz -print
+          xorriso -indev sysvera-rescue.iso -find / -name initrd.img -print
+
+      - name: QEMU boot smoke test
+        run: |
+          set -euo pipefail
+          truncate -s 2G persistence-test.img
+          mkdir -p persistence-root
+          printf '/ union
+' > persistence-root/persistence.conf
+          sudo mkfs.ext4 -F -q -L persistence -d persistence-root persistence-test.img
+          qemu-system-x86_64 -accel tcg -m 4096 -smp 2             -cdrom sysvera-rescue.iso -boot d -display none             -serial file:qemu-serial.log -monitor none -no-reboot             -drive file=persistence-test.img,format=raw,if=virtio             -nic user,model=virtio-net-pci &
+          QEMU_PID=$!
+          for i in $(seq 1 90); do
+            if grep -q 'Linux version' qemu-serial.log 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if ! grep -q 'Linux version' qemu-serial.log; then
+            cat qemu-serial.log || true
+            kill "$QEMU_PID" || true
+            echo "QEMU did not reach the Linux kernel"
+            exit 1
+          fi
+          echo "QEMU reached the Linux kernel."
+          sleep 30
+          kill "$QEMU_PID" || true
+          wait "$QEMU_PID" || true
+          tail -80 qemu-serial.log
+
+      - name: Upload ISO and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sysvera-rescue-${{ github.sha }}
+          path: |
+            sysvera-rescue.iso
+            sysvera-rescue.iso.sha256
+            build.log
+            qemu-serial.log
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
